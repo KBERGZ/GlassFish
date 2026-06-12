@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Instructor Decoder — The Glass Fish</title>
+<meta name="description" content="Paste a student's progress code to see how they did in the zebrafish research quest. No student data is stored anywhere." />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔑</text></svg>" />
+<style>
+  :root{
+    --bg:#0a2a31;--card:rgba(14,57,66,.8);--edge:rgba(86,211,168,.26);
+    --ink:#eafdf6;--soft:#a9cfc8;--dim:#6f9a93;
+    --green:#34d399;--green-deep:#0f9d6b;--yellow:#ffd23f;--correct:#ff8c4b;--terminal:#ff5d6c;
+    --font:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:var(--font);color:var(--ink);min-height:100vh;padding:26px 18px 60px;
+    background:radial-gradient(1100px 700px at 80% -10%,rgba(255,210,63,.08),transparent 60%),
+    linear-gradient(160deg,#04171c,var(--bg) 60%,#0e3942);background-attachment:fixed}
+  .wrap{max-width:780px;margin:0 auto}
+  .head{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .head .dot{width:12px;height:12px;border-radius:50%;background:var(--green);box-shadow:0 0 14px var(--green)}
+  h1{font-size:26px;margin:0}
+  .sub{color:var(--dim);font-size:14px;margin:2px 0 22px;line-height:1.5}
+  .card{background:var(--card);border:1px solid var(--edge);border-radius:16px;padding:22px;backdrop-filter:blur(8px);box-shadow:0 16px 44px rgba(0,0,0,.4);margin-bottom:18px}
+  .tabs{display:flex;gap:8px;margin-bottom:16px}
+  .tab{cursor:pointer;font-family:inherit;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.04);
+    color:var(--soft);border-radius:999px;padding:8px 16px;font-size:13px;font-weight:700}
+  .tab.on{background:linear-gradient(160deg,var(--green),var(--green-deep));color:#042;border-color:transparent}
+  label{display:block;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim);margin-bottom:8px;font-weight:700}
+  input,textarea{width:100%;font-family:Consolas,ui-monospace,monospace;font-size:18px;letter-spacing:2px;
+    color:var(--yellow);background:rgba(4,23,28,.6);border:1px solid var(--edge);border-radius:12px;padding:14px 16px;outline:none}
+  input:focus,textarea:focus{border-color:var(--green)}
+  textarea{font-size:15px;letter-spacing:1px;min-height:130px;resize:vertical}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+  .btn{cursor:pointer;font-family:inherit;border:none;border-radius:11px;padding:12px 22px;font-size:14px;font-weight:800;
+    color:#042;background:linear-gradient(160deg,var(--yellow),#f4b400)}
+  .btn.outline{background:transparent;color:var(--ink);border:1px solid rgba(255,255,255,.25)}
+  .err{color:var(--terminal);font-size:14px;margin-top:12px;display:none}
+  .err.show{display:block}
+  .result{display:none}.result.show{display:block;animation:in .35s ease both}
+  @keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .scorewrap{display:flex;gap:24px;align-items:center;flex-wrap:wrap;justify-content:center;margin-bottom:6px}
+  .ring{width:130px;height:130px;flex:none}.ring .big{font-size:34px;font-weight:900;fill:#fff}.ring .sm{font-size:10px;fill:var(--dim);letter-spacing:2px}
+  .tier{text-align:center;max-width:360px}
+  .label{display:inline-block;font-size:12px;letter-spacing:2px;text-transform:uppercase;font-weight:800;color:#042;
+    background:linear-gradient(160deg,var(--green),var(--yellow));padding:5px 14px;border-radius:999px;margin-bottom:8px}
+  .tier.term .label{background:linear-gradient(160deg,var(--terminal),#ff8c4b);color:#fff}
+  .line{font-size:15px;line-height:1.5;margin:0;color:var(--soft)}
+  .flag{margin:14px 0 0;padding:12px 14px;border-radius:12px;background:rgba(255,93,108,.12);border:1px solid rgba(255,93,108,.4);
+    color:#ffd0d5;font-size:14px;line-height:1.5;display:none}
+  .flag.show{display:block}
+  .badges{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;margin:18px 0 4px}
+  .chip{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--edge)}
+  .chip .em{font-size:18px}.chip .bt{font-size:13px;font-weight:700}.chip .bd{font-size:11px;color:var(--dim)}
+  .chip.empty{color:var(--dim);font-size:13px}
+  .bd-wrap{margin-top:18px;border-top:1px solid rgba(255,255,255,.08);padding-top:14px}
+  .bd-wrap h3{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim);margin:0 0 10px}
+  .drow{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:14px}
+  .mark{flex:none;width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font-size:12px;font-weight:800;margin-top:1px}
+  .mark.ok{background:rgba(52,211,153,.2);color:var(--green)}.mark.mid{background:rgba(255,210,63,.2);color:var(--yellow)}.mark.no{background:rgba(255,140,75,.2);color:var(--correct)}
+  .drow .body{flex:1}.drow .ttl{font-weight:700;color:var(--ink)}.drow .pick{color:var(--soft);font-size:13.5px;line-height:1.45;margin-top:2px}
+  .drow .pp{flex:none;font-weight:800}
+  table.roster{width:100%;border-collapse:collapse;margin-top:6px;font-size:14px}
+  table.roster th{text-align:left;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--dim);padding:8px 8px;border-bottom:1px solid rgba(255,255,255,.12)}
+  table.roster td{padding:9px 8px;border-bottom:1px solid rgba(255,255,255,.06)}
+  table.roster code{color:var(--yellow);font-size:13px}
+  .pill{font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px}
+  .pill.rising{background:rgba(52,211,153,.2);color:var(--green)}.pill.promising{background:rgba(255,210,63,.2);color:var(--yellow)}
+  .pill.curious{background:rgba(255,140,75,.2);color:var(--correct)}.pill.terminal{background:rgba(255,93,108,.2);color:var(--terminal)}.pill.bad{background:rgba(255,255,255,.1);color:var(--dim)}
+  .note{font-size:12.5px;color:var(--dim);margin-top:18px;line-height:1.55;text-align:center}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head"><span class="dot"></span><h1>Progress Decoder</h1></div>
+  <p class="sub"><strong>The Glass Fish</strong> · instructor tool. Paste a student's progress code to see the decisions they made and their score. Everything runs in your browser — no codes are uploaded or stored, and the codes contain no student names or personal data.</p>
+
+  <div class="card">
+    <div class="tabs">
+      <button class="tab on" data-mode="single">Single code</button>
+      <button class="tab" data-mode="batch">Whole class</button>
+    </div>
+
+    <div id="single">
+      <label for="code">Student progress code</label>
+      <input id="code" type="text" placeholder="e.g.  GK2Q-F9UV-UGTH-S3M" autocomplete="off" spellcheck="false" />
+      <div class="row">
+        <button class="btn" id="decodeBtn">Decode</button>
+        <button class="btn outline" id="clearBtn">Clear</button>
+      </div>
+      <div class="err" id="err">That code isn't valid. Check for typos — every character matters — and make sure it was copied in full.</div>
+    </div>
+
+    <div id="batch" class="hidden">
+      <label for="codes">One code per line (paste a whole class)</label>
+      <textarea id="codes" placeholder="GK2Q-F9UV-UGTH-S3M&#10;GKTQ-09WU-UU2H-7H5&#10;..."></textarea>
+      <div class="row"><button class="btn" id="batchBtn">Decode all</button></div>
+    </div>
+  </div>
+
+  <div class="card result" id="result"></div>
+  <div class="card hidden" id="rosterCard"><div id="roster"></div></div>
+
+  <p class="note">Tip: bookmark this page. To check a student, just paste their code and click Decode. The decoder and the game share the same logic, so a tampered or hand-edited code will be rejected.</p>
+</div>
+
+<script src="../assets/code.js"></script>
+<script src="../assets/scenario.js"></script>
+<script>
+(function(){
+  "use strict";
+  var S=window.SCENARIO, SC=window.ScoreCode;
+  var $=function(id){return document.getElementById(id);};
+
+  // tab switching
+  Array.prototype.forEach.call(document.querySelectorAll(".tab"),function(t){
+    t.onclick=function(){
+      document.querySelectorAll(".tab").forEach(function(x){x.classList.remove("on");});
+      t.classList.add("on");
+      var mode=t.getAttribute("data-mode");
+      $("single").classList.toggle("hidden",mode!=="single");
+      $("batch").classList.toggle("hidden",mode!=="batch");
+    };
+  });
+
+  function tierClass(tier){return tier.key;}
+
+  function renderSingle(decoded){
+    var r=S.score(decoded.choices, decoded.terminal);
+    var pct=r.percent;
+    var col=r.terminal?"#ff5d6c":(pct>=85?"#34d399":pct>=60?"#ffd23f":"#ff8c4b");
+    var circ=2*Math.PI*55, off=circ*(1-pct/100);
+
+    var badges=r.badges.length
+      ? r.badges.map(function(b){return '<div class="chip"><span class="em">'+b.icon+'</span><div><div class="bt">'+b.name+'</div><div class="bd">'+b.desc+'</div></div></div>';}).join("")
+      : '<div class="chip empty">No badges earned on this run.</div>';
+
+    var rows=r.perNode.map(function(x){
+      var mk=x.optimal?"ok":(x.points>=5?"mid":"no");
+      var sym=x.optimal?"✓":(x.points>=5?"~":"✕");
+      var qual=x.optimal?"Optimal":(x.points>=5?"Reasonable":"Off-track");
+      return '<div class="drow"><span class="mark '+mk+'">'+sym+'</span>'+
+        '<div class="body"><div class="ttl">'+(x.title)+' — <span style="color:var(--dim);font-weight:600">'+qual+'</span></div>'+
+        '<div class="pick">'+stripTags(x.optionText)+'</div></div>'+
+        '<span class="pp">+'+x.points+'</span></div>';
+    }).join("");
+
+    var html='<div class="scorewrap">'+
+      '<svg class="ring" viewBox="0 0 130 130"><circle cx="65" cy="65" r="55" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="11"/>'+
+      '<circle cx="65" cy="65" r="55" fill="none" stroke="'+col+'" stroke-width="11" stroke-linecap="round" transform="rotate(-90 65 65)" stroke-dasharray="'+circ+'" stroke-dashoffset="'+off+'"/>'+
+      '<text class="big" x="65" y="63" text-anchor="middle" dominant-baseline="middle">'+r.score+'</text><text class="sm" x="65" y="85" text-anchor="middle">OF '+r.max+'</text></svg>'+
+      '<div class="tier '+(r.terminal?"term":"")+'"><div class="label">'+r.tier.label+'</div><p class="line">'+r.tier.line+'</p></div></div>'+
+      '<div class="flag '+(r.terminal?"show":"")+'">⚠ This run ended on the research-integrity decision (the student chose to fabricate/cherry-pick data). The scenario stops there by design. Consider this a teachable moment, not necessarily a failing grade.</div>'+
+      '<div class="badges">'+badges+'</div>'+
+      '<div class="bd-wrap"><h3>Decision-by-decision</h3>'+rows+'</div>';
+
+    var res=$("result"); res.innerHTML=html; res.classList.add("show");
+    $("rosterCard").classList.add("hidden");
+    res.scrollIntoView({behavior:"smooth",block:"start"});
+  }
+
+  function stripTags(s){var d=document.createElement("div");d.innerHTML=s;return d.textContent||d.innerText||"";}
+
+  function decodeSingle(){
+    var raw=$("code").value.trim();
+    $("err").classList.remove("show");
+    if(!raw){return;}
+    var d=SC.decode(raw);
+    if(!d || d.version!==S.version){
+      $("result").classList.remove("show");
+      $("err").classList.add("show");
+      return;
+    }
+    renderSingle(d);
+  }
+
+  function decodeBatch(){
+    var lines=$("codes").value.split(/\r?\n/).map(function(s){return s.trim();}).filter(Boolean);
+    var rows=lines.map(function(line,i){
+      var d=SC.decode(line);
+      if(!d || d.version!==S.version){
+        return '<tr><td>'+(i+1)+'</td><td><code>'+escapeHtml(line)+'</code></td><td>—</td><td>—</td><td><span class="pill bad">invalid</span></td></tr>';
+      }
+      var r=S.score(d.choices,d.terminal);
+      var optimalCount=r.perNode.filter(function(x){return x.optimal;}).length;
+      var pillClass=r.terminal?"terminal":r.tier.key;
+      return '<tr><td>'+(i+1)+'</td><td><code>'+escapeHtml(line)+'</code></td>'+
+        '<td><strong>'+r.score+'</strong>/'+r.max+'</td>'+
+        '<td>'+optimalCount+' / '+r.perNode.length+'</td>'+
+        '<td><span class="pill '+pillClass+'">'+r.tier.label+'</span></td></tr>';
+    }).join("");
+
+    var html='<h3 style="font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim);margin:0 0 6px">Class results ('+lines.length+')</h3>'+
+      '<table class="roster"><thead><tr><th>#</th><th>Code</th><th>Score</th><th>Optimal</th><th>Result</th></tr></thead><tbody>'+rows+'</tbody></table>';
+    $("roster").innerHTML=html;
+    $("rosterCard").classList.remove("hidden");
+    $("result").classList.remove("show");
+    $("rosterCard").scrollIntoView({behavior:"smooth",block:"start"});
+  }
+
+  function escapeHtml(s){return s.replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+
+  $("decodeBtn").onclick=decodeSingle;
+  $("code").addEventListener("keydown",function(e){if(e.key==="Enter")decodeSingle();});
+  $("clearBtn").onclick=function(){$("code").value="";$("err").classList.remove("show");$("result").classList.remove("show");};
+  $("batchBtn").onclick=decodeBatch;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>The Glass Fish — A Research Quest</title>
+  <meta name="description" content="A branching-scenario game: step into a zebrafish lab and discover how blood and lymphatic vessels build themselves — and why research is worth chasing." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐟</text></svg>" />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <div class="tank" id="tank" aria-hidden="true"></div>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+
+  <main class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <span class="dot"></span>
+        <div>The Glass Fish
+          <small>Research Quest</small>
+        </div>
+      </div>
+      <div class="hud">
+        <nav class="progress" id="progress" aria-label="Progress"></nav>
+        <div class="points">
+          <div class="n" id="points">0</div>
+          <div class="l">Insight</div>
+        </div>
+      </div>
+    </header>
+
+    <section id="stage" aria-live="polite"></section>
+  </main>
+
+  <script src="assets/code.js"></script>
+  <script src="assets/scenario.js"></script>
+  <script src="assets/game.js"></script>
+</body>
+</html>

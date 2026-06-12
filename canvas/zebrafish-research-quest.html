@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<!-- ===========================================================================
+     The Glass Fish — Canvas LMS build (single self-contained file)
+     ---------------------------------------------------------------------------
+     Slimmed-down version for Canvas. No external files, no network requests,
+     no fonts/CDNs — everything (styles, scenario, scoring, code generator) is
+     inline so it runs anywhere this file is opened.
+
+     HOW TO USE IN CANVAS:
+       1. Upload this .html file to your course Files.
+       2a. Link to it directly (students click it and it opens), OR
+       2b. On a Page, switch the editor to HTML and embed it in an iframe, e.g.:
+             <iframe src="https://YOURSCHOOL.instructure.com/courses/123/files/456/download?wrap=1"
+                     width="100%" height="780" style="border:0"></iframe>
+     NOTE: Canvas strips <script> from content typed into the Rich Content
+     Editor, so this MUST be served as an uploaded file (opened or iframed),
+     not pasted into a page body.
+
+     The scenario content and progress-code logic are IDENTICAL to the web
+     build and the instructor decoder, so codes are interchangeable.
+     >>> KEEP scenario + code logic IN SYNC across all three builds <<<
+     =========================================================================== -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>The Glass Fish — A Research Quest</title>
+<style>
+  :root{
+    --bg:#0a2a31; --card:#0e3942; --edge:rgba(86,211,168,.28);
+    --ink:#eafdf6; --soft:#a9cfc8; --dim:#6f9a93;
+    --green:#34d399; --green-deep:#0f9d6b; --yellow:#ffd23f; --yellow-deep:#f4b400;
+    --correct:#ff8c4b; --terminal:#ff5d6c;
+    --font:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:var(--font);color:var(--ink);
+    background:linear-gradient(160deg,#072026,var(--bg) 60%,#0e3942);padding:18px}
+  .wrap{max-width:760px;margin:0 auto}
+  .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+  .brand{font-weight:800;letter-spacing:.3px}
+  .brand small{display:block;font-weight:500;color:var(--dim);font-size:10px;letter-spacing:1.5px;text-transform:uppercase}
+  .hud{display:flex;align-items:center;gap:14px}
+  .pips{display:flex;gap:6px}
+  .pip{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2)}
+  .pip.done{background:var(--green);border-color:var(--green)}
+  .pip.active{background:var(--yellow);border-color:var(--yellow)}
+  .pts{text-align:right}.pts .n{font-size:22px;font-weight:800;color:var(--yellow);line-height:1}
+  .pts .l{font-size:9px;letter-spacing:1.4px;text-transform:uppercase;color:var(--dim)}
+  .card{background:var(--card);border:1px solid var(--edge);border-radius:16px;
+    box-shadow:0 16px 44px rgba(0,0,0,.45);padding:24px}
+  .eyebrow{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--green);font-weight:700;margin-bottom:6px}
+  h1{font-size:34px;line-height:1.05;margin:4px 0;color:var(--yellow)}
+  .tag{color:var(--soft);margin:0 0 14px}
+  .scene{font-size:16px;line-height:1.6;margin:0 0 16px}
+  .scene em,.fb em,.lede em{color:var(--yellow);font-style:italic}
+  .prompt{font-size:17px;font-weight:700;line-height:1.4;margin:0 0 14px;color:#fff}
+  .opts{display:flex;flex-direction:column;gap:10px;counter-reset:o}
+  .opt{counter-increment:o;text-align:left;width:100%;cursor:pointer;color:var(--ink);
+    background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.15);border-radius:12px;
+    padding:13px 14px 13px 46px;font-size:15px;line-height:1.4;position:relative;font-family:inherit}
+  .opt:before{content:counter(o,upper-alpha);position:absolute;left:11px;top:50%;transform:translateY(-50%);
+    width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-weight:800;font-size:12px;
+    color:#042;background:linear-gradient(160deg,var(--green),var(--green-deep))}
+  .opt:hover{border-color:var(--green)}
+  .opt:disabled{opacity:.55;cursor:default}
+  .opt.chosen{border-color:var(--yellow);background:rgba(255,210,63,.08)}
+  .bar{display:flex;justify-content:flex-end;margin-top:14px}
+  .ghost{background:transparent;border:1px dashed rgba(255,210,63,.5);color:var(--yellow);
+    border-radius:9px;padding:7px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+  .ghost:hover{background:rgba(255,210,63,.1)}
+  .hint{margin-top:12px;border-left:3px solid var(--yellow);background:rgba(255,210,63,.08);
+    border-radius:0 10px 10px 0;padding:11px 14px;font-size:14px;line-height:1.55;color:var(--soft)}
+  .hint strong,.hint em{color:var(--yellow);font-style:normal}
+  .verdict{display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:12px;letter-spacing:1.3px;
+    text-transform:uppercase;padding:6px 13px;border-radius:999px;margin-bottom:12px}
+  .v-reinforce{background:rgba(52,211,153,.16);color:var(--green);border:1px solid rgba(52,211,153,.4)}
+  .v-nudge{background:rgba(255,210,63,.14);color:var(--yellow);border:1px solid rgba(255,210,63,.4)}
+  .v-correct{background:rgba(255,140,75,.14);color:var(--correct);border:1px solid rgba(255,140,75,.4)}
+  .v-terminal{background:rgba(255,93,108,.16);color:var(--terminal);border:1px solid rgba(255,93,108,.45)}
+  .fb{font-size:15.5px;line-height:1.6;margin:0 0 12px}
+  .sci{display:flex;gap:10px;background:rgba(52,211,153,.07);border:1px solid rgba(52,211,153,.22);
+    border-radius:12px;padding:12px 14px;margin:0 0 6px}
+  .sci .b{flex:none;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--green);
+    background:rgba(52,211,153,.14);padding:3px 8px;border-radius:7px;height:fit-content;margin-top:2px}
+  .sci p{margin:0;font-size:14px;line-height:1.55;color:var(--soft)}.sci em{color:var(--green);font-style:normal;font-weight:600}
+  .pop{color:var(--yellow);font-weight:800}
+  .btn{cursor:pointer;font-family:inherit;border:none;border-radius:11px;padding:12px 24px;font-size:15px;
+    font-weight:800;color:#042;background:linear-gradient(160deg,var(--yellow),var(--yellow-deep))}
+  .btn.green{background:linear-gradient(160deg,var(--green),var(--green-deep))}
+  .btn.outline{background:transparent;color:var(--ink);border:1px solid rgba(255,255,255,.25)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .center{justify-content:center;text-align:center}.mt{margin-top:18px}
+  .lede{font-size:15.5px;line-height:1.6}.lede .role{color:var(--soft)}
+  .meta{font-size:12px;color:var(--dim);margin-top:12px}
+  .scorewrap{display:flex;gap:22px;align-items:center;flex-wrap:wrap;justify-content:center}
+  .ring{width:128px;height:128px;flex:none}.ring .big{font-size:34px;font-weight:900;fill:#fff}.ring .sm{font-size:10px;fill:var(--dim);letter-spacing:2px}
+  .tier{text-align:center;max-width:360px}
+  .label{display:inline-block;font-size:12px;letter-spacing:2px;text-transform:uppercase;font-weight:800;color:#042;
+    background:linear-gradient(160deg,var(--green),var(--yellow));padding:5px 14px;border-radius:999px;margin-bottom:8px}
+  .tier.term .label{background:linear-gradient(160deg,var(--terminal),#ff8c4b);color:#fff}
+  .line{font-size:15px;line-height:1.5;margin:0}
+  .badges{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:18px 0 4px}
+  .chip{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--edge)}
+  .chip .em{font-size:20px}.chip .bt{font-size:13px;font-weight:700}.chip .bd{font-size:11px;color:var(--dim)}
+  .chip.empty{color:var(--dim);font-size:13px}
+  .bd-wrap{margin-top:18px;border-top:1px solid rgba(255,255,255,.08);padding-top:14px}
+  .bd-wrap h3{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim);margin:0 0 8px}
+  .brow{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:14px;border-bottom:1px solid rgba(255,255,255,.05)}
+  .mark{flex:none;width:20px;height:20px;border-radius:5px;display:grid;place-items:center;font-size:11px;font-weight:800}
+  .mark.ok{background:rgba(52,211,153,.2);color:var(--green)}.mark.mid{background:rgba(255,210,63,.2);color:var(--yellow)}.mark.no{background:rgba(255,140,75,.2);color:var(--correct)}
+  .brow .t{flex:1;color:var(--soft)}.brow .p{font-weight:800}
+  .codecard{margin-top:18px;text-align:center;background:rgba(4,23,28,.6);border:1px solid var(--edge);border-radius:14px;padding:18px}
+  .codecard .l{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--dim);margin-bottom:8px}
+  .codeval{font-family:Consolas,ui-monospace,monospace;font-size:26px;font-weight:800;letter-spacing:3px;color:var(--yellow);word-break:break-all;user-select:all}
+  .codecard .help{font-size:12.5px;color:var(--dim);margin-top:10px;line-height:1.5}
+  .copied{color:var(--green)!important}
+  @media(max-width:520px){.card{padding:18px}.pips{display:none}h1{font-size:28px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">🐟 The Glass Fish<small>Research Quest · Canvas edition</small></div>
+    <div class="hud"><div class="pips" id="pips"></div>
+      <div class="pts"><div class="n" id="pts">0</div><div class="l">Insight</div></div></div>
+  </div>
+  <div id="stage" aria-live="polite"></div>
+</div>
+
+<script>
+/* ===== code.js (inlined, KEEP IN SYNC) ===== */
+(function(global){"use strict";
+var CHOICE_COUNT=6;
+var BASE_CHARS="ABCDEFGHJKMNPQRSTUVWXYZ23456789"+"0";
+function mulberry32(seed){return function(){seed|=0;seed=(seed+0x6D2B79F5)|0;var t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};}
+function buildAlphabet(){var arr=BASE_CHARS.split(""),rng=mulberry32(0x5A3D17);for(var i=arr.length-1;i>0;i--){var j=Math.floor(rng()*(i+1)),t=arr[i];arr[i]=arr[j];arr[j]=t;}return arr.join("");}
+var ALPHABET=buildAlphabet(),INDEX={};for(var a=0;a<ALPHABET.length;a++)INDEX[ALPHABET[a]]=a;
+var KEY=[0x3F,0xA2,0x5C,0x91,0x6E,0xDB,0x07,0xB4];
+function ks(i){return(KEY[i%KEY.length]^((i*31+7)&0xFF))&0xFF;}
+function checksum(v,c,t){var s=(v*7+t*101+17)&0xFF;for(var i=0;i<c.length;i++)s=(s+c[i]*(i+2)*13)&0xFF;return s&0xFF;}
+function bytesToBase32(b){var bits=0,val=0,o="";for(var i=0;i<b.length;i++){val=(val<<8)|b[i];bits+=8;while(bits>=5){o+=ALPHABET[(val>>>(bits-5))&31];bits-=5;}}if(bits>0)o+=ALPHABET[(val<<(5-bits))&31];return o;}
+function base32ToBytes(s,n){var bits=0,val=0,o=[];for(var i=0;i<s.length;i++){var idx=INDEX[s[i]];if(idx===undefined)return null;val=(val<<5)|idx;bits+=5;if(bits>=8){o.push((val>>>(bits-8))&0xFF);bits-=8;}}if(o.length<n)return null;return o.slice(0,n);}
+function group4(s){return s.replace(/(.{4})/g,"$1-").replace(/-$/,"");}
+function encode(run){var v=(run&&run.version)||1,t=run&&run.terminal?1:0,c=(run&&run.choices)?run.choices.slice(0,CHOICE_COUNT):[];while(c.length<CHOICE_COUNT)c.push(0);
+  var b=[v&0xFF];for(var i=0;i<CHOICE_COUNT;i++)b.push(c[i]&0xFF);b.push(t&0xFF);b.push(checksum(v,c,t));
+  for(var k=0;k<b.length;k++)b[k]=(b[k]^ks(k))&0xFF;return group4(bytesToBase32(b));}
+function decode(code){if(!code||typeof code!=="string")return null;var clean=code.toUpperCase().replace(/[^A-Z0-9]/g,"");var BL=CHOICE_COUNT+3;var b=base32ToBytes(clean,BL);if(!b)return null;
+  for(var k=0;k<b.length;k++)b[k]=(b[k]^ks(k))&0xFF;var v=b[0],c=b.slice(1,1+CHOICE_COUNT),t=b[1+CHOICE_COUNT],g=b[2+CHOICE_COUNT];
+  if(t!==0&&t!==1)return null;for(var i=0;i<c.length;i++)if(c[i]<0||c[i]>9)return null;if(checksum(v,c,t)!==g)return null;return{version:v,choices:c,terminal:t};}
+global.ScoreCode={encode:encode,decode:decode,CHOICE_COUNT:CHOICE_COUNT};
+})(window);
+
+/* ===== scenario.js (inlined, KEEP IN SYNC) ===== */
+(function(global){"use strict";
+var SCENARIO={version:1,title:"The Glass Fish",subtitle:"A Research Quest in a Zebrafish Lab",
+intro:{role:"You're a first-year student. You're <em>pretty</em> sure you want medical school — everyone you know does. To pad your application, you signed up for a summer rotation in a developmental biology lab that studies how blood and lymphatic vessels build themselves.",
+goal:"Today you meet a dish of zebrafish embryos and a research problem nobody has solved yet. Your goal: think like a scientist. Observe, decide, and follow the evidence. Every choice earns <strong>Insight Points</strong> and shapes how your mentor sees you.",
+meta:"About 8–10 minutes · 6 decisions · no account, no personal data collected."},
+nodes:[
+{id:"why-fish",art:"embryo",title:"Why a fish?",
+scene:"Dr. Rivera slides a Petri dish under the microscope and waves you over. Inside are dozens of translucent zebrafish embryos, each barely bigger than a grain of rice, hearts already flickering. “We study how vessels form,” she says. “We <em>could</em> use mice. Why do you think we use these little fish instead?”",
+prompt:"What's the strongest reason to choose zebrafish here?",
+hint:"Think about what you'd need to actually <em>watch</em> a blood vessel form. A mouse embryo develops hidden inside the mother and is opaque. What's different about a fish embryo in a dish?",
+options:[
+{text:"The embryos are transparent and develop outside the mother, so we can watch vessels form in a living animal.",points:15,optimal:true,kind:"reinforce",feedback:"Exactly the instinct of an imager. A zebrafish embryo is essentially see-through, fertilized and growing in a dish, so you can put a <em>living</em> one under a microscope and film development as it happens.",science:"With a transgenic line like <em>Tg(fli1a:EGFP)</em>, the cells that line blood vessels glow green. Under a confocal microscope you can literally watch a new vessel sprout, cell by cell, in real time."},
+{text:"Fish are cheaper and you get more of them than mice.",points:6,optimal:false,kind:"nudge",feedback:"True, and not nothing — one pair can give hundreds of embryos a week, which is great for statistics. But that's a bonus, not the superpower. The real reason is that you can <em>see inside a living one</em>."},
+{text:"Fish vessels are completely different from human vessels, so it's a clean fresh start.",points:0,optimal:false,kind:"correct",feedback:"Actually the opposite is what makes zebrafish powerful. The genes and steps that build vessels are remarkably <em>conserved</em> from fish to humans — which is exactly why discoveries here transfer to people."}]},
+{id:"first-move",art:"edema",title:"Something's off",
+scene:"Dr. Rivera points to a corner of the dish. A handful of larvae look wrong: their bellies are puffy and swollen, fluid pooling where their siblings are lean and sharp. “These came from the same clutch,” she says. “Something in development went sideways. It's your project now. What's your first move?”",
+prompt:"You have a mysterious phenotype in front of you. What do you do first?",
+hint:"Good science describes <em>before</em> it disturbs. If you start changing things immediately, you won't have a baseline to compare against. What should you understand about these larvae before you touch a single gene?",
+options:[
+{text:"Carefully image and characterize the affected larvae against their normal siblings before changing anything.",points:15,optimal:true,kind:"reinforce",feedback:"That's the move. Observe and describe the phenotype first, with the healthy siblings as your built-in control. You can't interpret an experiment until you know what “normal” and “broken” actually look like.",science:"Swelling like this — <em>edema</em> — is a classic clue that fluid isn't being cleared properly, which often points toward the drainage system rather than the blood vessels themselves."},
+{text:"Start knocking out candidate genes right away to see what changes.",points:5,optimal:false,kind:"nudge",feedback:"Hold on — if you perturb before you characterize, you won't know what your knockouts are even changing. Describe the baseline phenotype first, then design perturbations against it."},
+{text:"Assume it's just a bad batch and discard those larvae.",points:0,optimal:false,kind:"correct",feedback:"That “bad batch” could be the entire discovery. An unexpected phenotype that breeds true is a gift — many famous findings started with someone refusing to throw away the weird ones."}]},
+{id:"imaging",art:"confocal",title:"Choose your eyes",
+scene:"Time to look. The microscope room hums with a dozen options, from a simple dissecting scope to a confocal rig worth more than your tuition. You also have a freezer of transgenic lines whose vessel cells fluoresce. “How do you want to look at these?” Dr. Rivera asks.",
+prompt:"Which approach will actually show you how the vessels are built?",
+hint:"You care about a <em>process unfolding over time</em> in tissue you can barely see by eye. Which method keeps the animal alive, makes the vessels visible, and lets you watch change happen?",
+options:[
+{text:"Live confocal time-lapse of a fluorescent vessel reporter, so you can film the vessels forming.",points:15,optimal:true,kind:"reinforce",feedback:"The gold standard here. A fluorescent reporter plus a confocal lets you watch the vasculature build itself in a living larva and spot exactly which vessels are present, missing, or malformed.",science:"In a sprouting vessel, a <em>tip cell</em> leads at the front, sensing growth-factor cues and extending fine filopodia, while <em>stalk cells</em> follow behind and build the tube. You can see this in time-lapse."},
+{text:"Fix the larvae and cut thin histology sections to look at the anatomy.",points:6,optimal:false,kind:"nudge",feedback:"You'll get lovely static anatomy — but you'll kill the animal and lose the dynamics. The whole point is that vessel formation is a <em>process</em>; a single fixed snapshot can't show you how it went wrong over time."},
+{text:"Just look under a standard white-light dissecting scope.",points:2,optimal:false,kind:"correct",feedback:"Vessels are nearly invisible under plain white light — without a fluorescent reporter you'd miss the very detail you're hunting for. You need contrast that makes the vessels glow."}]},
+{id:"interpret",art:"vessels",title:"Read the evidence",
+scene:"The green channel lights up the blood vasculature: the big <em>dorsal aorta</em> and <em>cardinal vein</em> run clean down the trunk, and the <em>intersegmental vessels</em> climb between every muscle block like ladder rungs — all normal. But a second reporter for the lymphatic system shows a gap: along the trunk, the <em>thoracic duct</em> simply isn't there. Suddenly the swollen bellies make sense.",
+prompt:"Blood vessels look fine; the main trunk lymphatic is missing. Which process is broken?",
+hint:"Three words get mixed up: <em>vasculogenesis</em> (first vessels forming from scratch), <em>angiogenesis</em> (new blood vessels sprouting from old ones), and <em>lymphangiogenesis</em> (lymphatic vessels forming). The blood side is intact, and fluid isn't draining. Which one fits?",
+options:[
+{text:"Lymphangiogenesis — the lymphatic vessels failed to form, so fluid isn't drained and backs up as edema.",points:15,optimal:true,kind:"reinforce",feedback:"You read it correctly. The blood plumbing is fine; the <em>drainage</em> network never formed, so fluid accumulates and the belly swells. The phenotype and the imaging agree.",science:"The trunk's lymphatic vessels arise from precursors that bud off a vein, then migrate and assemble into the thoracic duct. The transcription factor <em>Prox1</em> switches cells toward lymphatic identity. No duct → no drainage → edema."},
+{text:"Angiogenesis — blood-vessel sprouting is broken.",points:4,optimal:false,kind:"correct",feedback:"Look again at your own images: the intersegmental vessels — the textbook readout of angiogenic sprouting — are all present and normal. The defect is in the lymphatic system, not the blood vessels."},
+{text:"Vasculogenesis — the earliest vessels never formed from angioblasts.",points:2,optimal:false,kind:"correct",feedback:"The dorsal aorta and cardinal vein — the first vessels, made by vasculogenesis — are right there and carrying blood. The earliest steps worked fine; the problem comes later, in the lymphatics."}]},
+{id:"design",art:"flask",title:"Prove it",
+scene:"You have a suspect: <em>vegfc</em>, a signal that lymphatic precursors need to hear in order to sprout. A hypothesis isn't a finding, though. Dr. Rivera leans on the bench: “Okay. How do you actually <em>test</em> that vegfc is responsible?”",
+prompt:"Design the experiment. What's your plan?",
+hint:"Two ideas matter here: you need to <em>manipulate</em> the gene (not just observe it), and you need <em>controls</em> so you can trust the result. What controls would convince a skeptic the effect is real and specific?",
+options:[
+{text:"Knock down vegfc and check for a missing duct — with wild-type siblings AND a rescue (re-supply vegfc) as controls.",points:15,optimal:true,kind:"reinforce",feedback:"That's a clean design. The knockdown tests necessity; the wild-type siblings show the baseline; and the rescue proves the effect is <em>specific</em> to vegfc rather than some incidental damage.",science:"A “rescue” — putting the gene's function back and watching the duct return — is the gold standard for showing a phenotype is really caused by losing that gene, not by an off-target effect."},
+{text:"Knock out vegfc and, if the duct is missing, call it proven. Controls aren't really needed.",points:5,optimal:false,kind:"nudge",feedback:"Tempting, but without controls you can't rule out off-target effects or simply a sick embryo. Add the wild-type siblings and a rescue — that's what turns a suggestive result into a convincing one."},
+{text:"Just describe the mutant carefully in a paper — the correlation is strong enough.",points:2,optimal:false,kind:"correct",feedback:"Correlation isn't causation. A beautiful description is a start, but to claim vegfc is <em>required</em> you have to manipulate it and show the duct responds. Observation alone won't convince reviewers — or you."}]},
+{id:"integrity",art:"night",title:"9 p.m., messy data",terminalOption:1,
+scene:"First run, late at night. The data are <em>messy</em>: most vegfc-disrupted larvae have no thoracic duct, but a few look almost normal, and a couple of your controls look off too. Nothing is clean. The lab is empty. Your hypothesis is <em>right there</em> if the noise would just disappear.",
+prompt:"It's late and the data are noisy. What do you do?",
+hint:"Real biology is variable — noise is information, not an enemy to be hidden. The honest move protects both the science and the patients who might one day depend on it. What would a rigorous scientist do with a messy first run?",
+options:[
+{text:"Repeat it with more larvae, score the images blinded, and quantify the variability instead of hiding it.",points:25,optimal:true,kind:"reinforce",feedback:"This is the actual heart of research. Replication and blinded, quantified scoring are how a real signal emerges from noise. The variability you saw is biology — measure it, don't fear it.",science:"<em>Blinding</em> means scoring images without knowing which group each came from, so your hope can't tip the count. It's one of the simplest, most powerful guards against fooling yourself."},
+{text:"Quietly drop the larvae that don't fit the hypothesis so the figure looks clean.",points:0,optimal:false,kind:"terminal",feedback:"Stop. That's data fabrication. Cherry-picking the results that fit your story is research misconduct — it ends careers, retracts papers, and can put real patients at risk when others build on a false result. The run ends here.",science:"Integrity isn't a side rule of science; it <em>is</em> the science. A result you faked tells you nothing true about the world. Replicate, report what you actually saw, and let the data speak."},
+{text:"Call it for the night and leave the larvae — research is too messy to deal with right now.",points:6,optimal:false,kind:"nudge",feedback:"Resting a tired brain is genuinely fine. But the answer was one careful, blinded repeat away — messiness isn't a dead end, it's the normal texture of discovery. Tomorrow, repeat it properly."}]}
+],
+badges:[
+{id:"model",name:"Model Thinker",icon:"🐟",when:function(c){return c[0]===0;},desc:"Chose zebrafish for live imaging."},
+{id:"sharp",name:"Sharp Eye",icon:"🔍",when:function(c){return c[1]===0;},desc:"Observed before perturbing."},
+{id:"imager",name:"Imaging Ace",icon:"🔬",when:function(c){return c[2]===0;},desc:"Picked live confocal time-lapse."},
+{id:"detective",name:"Lymphatic Detective",icon:"🧭",when:function(c){return c[3]===0;},desc:"Correctly read a lymphatic defect."},
+{id:"controls",name:"Control Freak",icon:"⚖️",when:function(c){return c[4]===0;},desc:"Designed proper controls + rescue."},
+{id:"rigor",name:"Rigorous Scientist",icon:"🏅",when:function(c){return c[5]===0;},desc:"Chose replication over a clean lie."}
+],
+maxScore:100};
+function score(choices,terminalFlag){var nodes=SCENARIO.nodes,total=0,perNode=[],terminal=!!terminalFlag;
+for(var i=0;i<nodes.length;i++){var node=nodes[i],idx=(choices&&typeof choices[i]==="number")?choices[i]:0,opt=node.options[idx]||node.options[0];total+=opt.points;if(node.terminalOption!==undefined&&idx===node.terminalOption)terminal=true;
+perNode.push({nodeId:node.id,title:node.title,choiceIndex:idx,optionText:opt.text,points:opt.points,optimal:!!opt.optimal,kind:opt.kind});}
+var badges=[];for(var b=0;b<SCENARIO.badges.length;b++){if(terminal&&SCENARIO.badges[b].id==="rigor")continue;if(SCENARIO.badges[b].when(choices||[]))badges.push(SCENARIO.badges[b]);}
+return{score:total,max:SCENARIO.maxScore,percent:Math.round((total/SCENARIO.maxScore)*100),perNode:perNode,badges:badges,terminal:terminal,tier:tierFor(total,terminal)};}
+function tierFor(total,terminal){if(terminal)return{key:"terminal",label:"Integrity Lesson",line:"The run ended on a fabrication choice. Real data — even messy data — is the only kind worth having. Run it again, honestly."};
+if(total>=85)return{key:"rising",label:"Rising Scientist",line:"Dr. Rivera wants you on the abstract as a co-author. You came to pad an application and found a question worth chasing."};
+if(total>=60)return{key:"promising",label:"Promising Trainee",line:"Solid instincts and real progress. A couple more rotations and you'll be running your own experiments."};
+return{key:"curious",label:"Curious Newcomer",line:"You got through it — and you saw what discovery feels like. Come back next week; the best scientists are the ones who return."};}
+SCENARIO.score=score;SCENARIO.tierFor=tierFor;global.SCENARIO=SCENARIO;
+})(window);
+
+/* ===== slim engine ===== */
+(function(){"use strict";
+var S=window.SCENARIO,stage=document.getElementById("stage"),ptsEl=document.getElementById("pts"),pipsEl=document.getElementById("pips");
+var st={i:0,points:0,choices:[],terminal:false};
+function h(html){var t=document.createElement("template");t.innerHTML=html.trim();return t.content.firstChild;}
+function set(n){stage.innerHTML="";stage.appendChild(n);window.scrollTo({top:0,behavior:"smooth"});}
+function pips(){pipsEl.innerHTML="";for(var i=0;i<S.nodes.length;i++){var c="pip";if(i<st.i)c+=" done";else if(i===st.i)c+=" active";pipsEl.appendChild(h('<span class="'+c+'"></span>'));}}
+function title(){st={i:0,points:0,choices:[],terminal:false};ptsEl.textContent="0";pips();
+  var n=h('<div class="card"></div>');
+  n.innerHTML='<div class="eyebrow">A Branching Research Quest</div><h1>'+S.title+'</h1><p class="tag">'+S.subtitle+'</p>'+
+    '<div class="lede"><p class="role">'+S.intro.role+'</p><p>'+S.intro.goal+'</p><p class="meta">'+S.intro.meta+'</p></div>'+
+    '<div class="row mt"><button class="btn" id="start">Enter the lab →</button></div>';
+  set(n);n.querySelector("#start").onclick=function(){st.i=0;node();};}
+function node(){pips();var nd=S.nodes[st.i];var card=h('<div class="card"></div>');
+  var opts=nd.options.map(function(o,idx){return '<button class="opt" data-idx="'+idx+'">'+o.text+'</button>';}).join("");
+  card.innerHTML='<div class="eyebrow">Decision '+(st.i+1)+' / '+S.nodes.length+' · '+nd.title+'</div>'+
+    '<p class="scene">'+nd.scene+'</p><p class="prompt">'+nd.prompt+'</p><div class="opts">'+opts+'</div>'+
+    '<div class="bar"><button class="ghost" id="hint">💡 Ask the mentor for a hint</button></div><div id="hs"></div>';
+  set(card);
+  card.querySelector("#hint").onclick=function(){var s=card.querySelector("#hs");if(s.firstChild){s.innerHTML="";return;}s.appendChild(h('<div class="hint"><strong>Mentor:</strong> '+nd.hint+'</div>'));};
+  Array.prototype.forEach.call(card.querySelectorAll(".opt"),function(b){b.onclick=function(){choose(parseInt(b.getAttribute("data-idx"),10),card);};});}
+function choose(idx,card){var nd=S.nodes[st.i],opt=nd.options[idx];st.choices[st.i]=idx;st.points+=opt.points;
+  if(nd.terminalOption!==undefined&&idx===nd.terminalOption)st.terminal=true;ptsEl.textContent=st.points;
+  Array.prototype.forEach.call(card.querySelectorAll(".opt"),function(b,i){b.disabled=true;if(i===idx)b.classList.add("chosen");});
+  feedback(nd,opt);}
+function feedback(nd,opt){var card=h('<div class="card"></div>');
+  var vc={reinforce:"v-reinforce",nudge:"v-nudge",correct:"v-correct",terminal:"v-terminal"}[opt.kind]||"v-nudge";
+  var vi={reinforce:"✓",nudge:"↻",correct:"✕",terminal:"■"}[opt.kind]||"↻";
+  var vl={reinforce:"On the right track",nudge:"Close — rethink",correct:"Not quite",terminal:"Full stop"}[opt.kind]||"Feedback";
+  var sci=opt.science?'<div class="sci"><span class="b">Science</span><p>'+opt.science+'</p></div>':"";
+  var pts=opt.points>0?'<span class="pop">+'+opt.points+' Insight</span>':'<span class="pop">+0</span>';
+  var last=st.i>=S.nodes.length-1;var nx=st.terminal?"See how it ended →":(last?"See your results →":"Continue →");
+  card.innerHTML='<div class="verdict '+vc+'">'+vi+' '+vl+' · '+pts+'</div><p class="fb">'+opt.feedback+'</p>'+sci+
+    '<div class="row mt"><button class="btn green" id="next">'+nx+'</button></div>';
+  set(card);
+  card.querySelector("#next").onclick=function(){if(st.terminal)return ending();st.i++;if(st.i>=S.nodes.length)return ending();node();};}
+function ending(){st.i=S.nodes.length;pips();var r=S.score(st.choices,st.terminal),pct=r.percent;
+  var col=r.terminal?"#ff5d6c":(pct>=85?"#34d399":pct>=60?"#ffd23f":"#ff8c4b");var circ=2*Math.PI*54,off=circ*(1-pct/100);
+  var badges=r.badges.length?r.badges.map(function(b){return '<div class="chip"><span class="em">'+b.icon+'</span><div><div class="bt">'+b.name+'</div><div class="bd">'+b.desc+'</div></div></div>';}).join(""):'<div class="chip empty">No badges this run — the path is always open for another go.</div>';
+  var bd=r.perNode.map(function(x){var mk=x.optimal?"ok":(x.points>=5?"mid":"no");var sym=x.optimal?"✓":(x.points>=5?"~":"✕");return '<div class="brow"><span class="mark '+mk+'">'+sym+'</span><span class="t">'+x.title+'</span><span class="p">+'+x.points+'</span></div>';}).join("");
+  var code=window.ScoreCode.encode({version:S.version,choices:st.choices,terminal:st.terminal?1:0});
+  var card=h('<div class="card"></div>');
+  card.innerHTML='<div class="eyebrow">Quest complete</div><div class="scorewrap">'+
+    '<svg class="ring" viewBox="0 0 128 128"><circle cx="64" cy="64" r="54" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="11"/>'+
+    '<circle cx="64" cy="64" r="54" fill="none" stroke="'+col+'" stroke-width="11" stroke-linecap="round" transform="rotate(-90 64 64)" stroke-dasharray="'+circ+'" stroke-dashoffset="'+off+'"/>'+
+    '<text class="big" x="64" y="62" text-anchor="middle" dominant-baseline="middle">'+r.score+'</text><text class="sm" x="64" y="84" text-anchor="middle">OF '+r.max+'</text></svg>'+
+    '<div class="tier '+(r.terminal?"term":"")+'"><div class="label">'+r.tier.label+'</div><p class="line">'+r.tier.line+'</p></div></div>'+
+    '<div class="badges">'+badges+'</div><div class="bd-wrap"><h3>Your decisions</h3>'+bd+'</div>'+
+    '<div class="codecard"><div class="l">Your progress code — submit this to your instructor</div><div class="codeval" id="cv">'+code+'</div>'+
+    '<div class="row center mt"><button class="btn" id="copy">Copy code</button><button class="btn outline" id="again">Play again</button></div>'+
+    '<div class="help">This code records the choices you made — no name, no personal data. '+(r.terminal?"Because the run ended on a fabrication choice, run it again honestly to record a full result.":"Hand it in however your instructor asks.")+'</div></div>';
+  set(card);
+  card.querySelector("#again").onclick=title;
+  card.querySelector("#copy").onclick=function(){var b=this;function done(){b.textContent="Copied ✓";b.classList.add("copied");setTimeout(function(){b.textContent="Copy code";b.classList.remove("copied");},1800);}
+    if(navigator.clipboard){navigator.clipboard.writeText(code).then(done,function(){fb();});}else fb();
+    function fb(){var ta=document.createElement("textarea");ta.value=code;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");done();}catch(e){}document.body.removeChild(ta);}};}
+title();
+})();
+</script>
+</body>
+</html>
